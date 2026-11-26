@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Invert Image Colors & Download PDF</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.12.313/pdf.min.js"></script>
+<link rel="stylesheet" type="text/css" href="sam.css" />
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+    }
+    #preview {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 15px;
+      margin-top: 20px;
+    }
+    canvas {
+      border: 1px solid #ccc;
+      max-width: 200px;
+    }
+    button {
+      margin-top: 20px;
+      padding: 10px 15px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <h2>Invert Colors of Images / PDF & Download as PDF</h2>
+
+  <label for="fileInput" class="drop-area" id="drop-zone">
+    Click here or Drag & Drop Images / PDF
+  </label>
+  <input type="file" id="fileInput" multiple accept="image/*,.pdf">
+
+  <div id="preview"></div>
+  <button id="downloadPDF">Download PDF</button>
+
+  <footer>
+    <span>?? Made with Love ??</span>
+  </footer>
+
+  <script>
+    const fileInput = document.getElementById("fileInput");
+    const preview = document.getElementById("preview");
+    const downloadBtn = document.getElementById("downloadPDF");
+    let canvasList = [];
+
+    fileInput.addEventListener("change", handleFiles);
+    downloadBtn.addEventListener("click", downloadPDF);
+
+    function handleFiles(event) {
+      preview.innerHTML = "";
+      canvasList = [];
+      const files = event.target.files;
+
+      Array.from(files).forEach(file => {
+        if (file.type === "application/pdf") {
+          handlePDF(file);
+        } else if (file.type.startsWith("image/")) {
+          handleImage(file);
+        }
+      });
+    }
+
+    function handleImage(file) {
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement("canvas");
+          const ctx = canvas.getContext("2d");
+          canvas.width = img.width;
+          canvas.height = img.height;
+          ctx.drawImage(img, 0, 0);
+
+          invertCanvas(canvas, ctx);
+          preview.appendChild(canvas);
+          canvasList.push(canvas);
+        }
+        img.src = e.target.result;
+      }
+      reader.readAsDataURL(file);
+    }
+
+    async function handlePDF(file) {
+      const fileReader = new FileReader();
+      fileReader.onload = async function() {
+        const typedarray = new Uint8Array(this.result);
+        const pdf = await pdfjsLib.getDocument(typedarray).promise;
+
+        for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+          const page = await pdf.getPage(pageNum);
+          const viewport = page.getViewport({ scale: 2 });
+          const canvas = document.createElement("canvas");
+          const ctx = canvas.getContext("2d");
+          canvas.width = viewport.width;
+          canvas.height = viewport.height;
+
+          await page.render({ canvasContext: ctx, viewport }).promise;
+
+          invertCanvas(canvas, ctx);
+          preview.appendChild(canvas);
+          canvasList.push(canvas);
+        }
+      };
+      fileReader.readAsArrayBuffer(file);
+    }
+
+    function invertCanvas(canvas, ctx) {
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const data = imageData.data;
+      for (let i = 0; i < data.length; i += 4) {
+        data[i] = 255 - data[i];     // R
+        data[i+1] = 255 - data[i+1]; // G
+        data[i+2] = 255 - data[i+2]; // B
+      }
+      ctx.putImageData(imageData, 0, 0);
+    }
+
+    async function downloadPDF() {
+      if (canvasList.length === 0) {
+        alert("Please upload images or PDF first!");
+        return;
+      }
+
+      const { jsPDF } = window.jspdf;
+
+      // Use first canvas to determine scale
+      const firstCanvas = canvasList[0];
+      const pdf = new jsPDF({
+        orientation: firstCanvas.width > firstCanvas.height ? "l" : "p",
+        unit: "px",
+        format: [firstCanvas.width, firstCanvas.height]
+      });
+
+      for (let i = 0; i < canvasList.length; i++) {
+        const c = canvasList[i];
+        if (i > 0) {
+          pdf.addPage([c.width, c.height], c.width > c.height ? "l" : "p");
+        }
+        const imgData = c.toDataURL("image/jpeg", 1.0);
+        pdf.addImage(imgData, "JPEG", 0, 0, c.width, c.height);
+      }
+
+      pdf.save("inverted_output_same_size.pdf");
+    }
+  </script>
+</body>
+</html>

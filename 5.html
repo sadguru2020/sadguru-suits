@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>SADGURU NOTES ENHANCER</title>
+<link rel="icon" type="image/x-icon" href="sne.png">
+  <link rel="stylesheet" href="sam.css">
+  <style>
+    /* Loader Overlay */
+    #loader {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(255,255,255,0.8);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+      font-size: 18px;
+      color: #333;
+      flex-direction: column;
+      display: none;
+    }
+    .spinner {
+      border: 6px solid #f3f3f3;
+      border-top: 6px solid #3498db;
+      border-radius: 50%;
+      width: 50px; height: 50px;
+      animation: spin 1s linear infinite;
+      margin-bottom: 10px;
+    }
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+  <!-- Loader -->
+ <div id="loader">
+  <div class="loader-ring"></div>
+  <p>Processing... Please wait</p>
+  <div class="loader-dots">
+    <div></div><div></div><div></div>
+  </div>
+</div>
+
+
+  <!-- Header -->
+  <header>
+    <img src="SE.png" alt="Logo" class="logo">
+    <h2>SADGURU NOTES ENHANCER</h2>
+  </header>
+
+  <!-- Main -->
+  <main>
+    <!-- Drop Zone -->
+    <div id="drop-zone">
+      <p>Drag & Drop files here or click to upload</p>
+      <input type="file" id="file-input" multiple accept="image/*">
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <label>Sensitivity:
+        <input type="range" id="sensitivity" min="0" max="50" value="15">
+        <span id="sensValue">15</span>
+      </label><br>
+      <button id="downloadImgBtn">Download Image(s)</button>
+      <button id="downloadPdfBtn">Download PDF</button>
+      <button id="resetBtn" class="small-btn">Reset</button>
+    </div>
+
+    <!-- Preview -->
+    <div class="preview-container" id="previewContainer"></div>
+  </main>
+
+  <!-- Footer -->
+  <footer>
+    <p>Created by <span><strong>Anvith Poojary</strong></span> | @pixscape_atelier</p>
+  </footer>
+
+  <!-- Libraries -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+
+  <!-- Script -->
+  <script>
+  const fileInput = document.getElementById("file-input");
+  const dropZone = document.getElementById("drop-zone");
+  const previewContainer = document.getElementById("previewContainer");
+  const sensSlider = document.getElementById("sensitivity");
+  const sensValue = document.getElementById("sensValue");
+  const resetBtn = document.getElementById("resetBtn");
+  const downloadImgBtn = document.getElementById("downloadImgBtn");
+  const downloadPdfBtn = document.getElementById("downloadPdfBtn");
+  const loader = document.getElementById("loader");
+
+  let images = [];
+  let progressInterval;
+
+  // Show/Hide Loader with countdown
+  function showLoader(msg = "Processing... Please wait", duration = 0) {
+    loader.querySelector("p").textContent = msg;
+    loader.style.display = "flex";
+
+    if (duration > 0) {
+      let timeLeft = Math.ceil(duration / 1000);
+      progressInterval = setInterval(() => {
+        loader.querySelector("p").textContent = `${msg} (Time left: ${timeLeft}s)`;
+        timeLeft--;
+        if (timeLeft < 0) clearInterval(progressInterval);
+      }, 1000);
+    }
+  }
+
+  function hideLoader() {
+    loader.style.display = "none";
+    clearInterval(progressInterval);
+  }
+
+  // Drag & Drop events
+  dropZone.addEventListener("click", () => fileInput.click());
+  dropZone.addEventListener("dragover", e => {
+    e.preventDefault();
+    dropZone.classList.add("dragover");
+  });
+  dropZone.addEventListener("dragleave", () => {
+    dropZone.classList.remove("dragover");
+  });
+  dropZone.addEventListener("drop", e => {
+    e.preventDefault();
+    dropZone.classList.remove("dragover");
+    handleFiles(e.dataTransfer.files);
+  });
+
+  fileInput.addEventListener("change", e => {
+    handleFiles(e.target.files);
+  });
+
+  // Handle uploaded files
+  function handleFiles(files) {
+    images = [];
+    previewContainer.innerHTML = "";
+    showLoader("Enhancing images...");
+    let fileArr = [...files];
+    let processed = 0;
+
+    fileArr.forEach(file => {
+      if (!file.type.startsWith("image/")) return;
+      const reader = new FileReader();
+      reader.onload = evt => {
+        const img = new Image();
+        img.onload = () => {
+          const box = document.createElement("div");
+          box.className = "preview-box";
+          const label = document.createElement("div");
+          label.textContent = file.name;
+
+          const canvas = document.createElement("canvas");
+          const ctx = canvas.getContext("2d");
+          canvas.width = img.width;
+          canvas.height = img.height;
+          ctx.drawImage(img, 0, 0);
+          const originalImage = ctx.getImageData(0, 0, canvas.width, canvas.height);
+
+          box.appendChild(label);
+          box.appendChild(canvas);
+          previewContainer.appendChild(box);
+
+          const imgObj = { fileName: file.name, originalImage, canvas, ctx };
+          images.push(imgObj);
+
+          adaptiveClean(imgObj, parseInt(sensSlider.value));
+          processed++;
+          if (processed === fileArr.length) hideLoader();
+        };
+        img.src = evt.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // Adaptive Cleaning
+  function adaptiveClean(imgObj, offset = 15) {
+    const { originalImage, ctx, canvas } = imgObj;
+    if (!originalImage) return;
+
+    const srcData = originalImage.data;
+    const imageData = ctx.createImageData(originalImage.width, originalImage.height);
+    const dstData = imageData.data;
+
+    const w = canvas.width;
+    const h = canvas.height;
+    const blockSize = 16;
+    const half = Math.floor(blockSize / 2);
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        let i = (y * w + x) * 4;
+        let gray = 0.3 * srcData[i] + 0.59 * srcData[i + 1] + 0.11 * srcData[i + 2];
+
+        let sum = 0, count = 0;
+        for (let yy = -half; yy <= half; yy++) {
+          for (let xx = -half; xx <= half; xx++) {
+            let nx = x + xx, ny = y + yy;
+            if (nx >= 0 && ny >= 0 && nx < w && ny < h) {
+              let ni = (ny * w + nx) * 4;
+              sum += 0.3 * srcData[ni] + 0.59 * srcData[ni + 1] + 0.11 * srcData[ni + 2];
+              count++;
+            }
+          }
+        }
+        let localAvg = sum / count;
+        let value = gray < (localAvg - offset) ? 0 : 255;
+        dstData[i] = dstData[i + 1] = dstData[i + 2] = value;
+        dstData[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(imageData, 0, 0);
+  }
+
+  // Sensitivity slider
+  sensSlider.addEventListener("input", e => {
+    const val = parseInt(e.target.value);
+    sensValue.textContent = val;
+    images.forEach(imgObj => adaptiveClean(imgObj, val));
+  });
+
+  // Reset
+  resetBtn.addEventListener("click", () => {
+    previewContainer.innerHTML = "";
+    images = [];
+    fileInput.value = "";
+  });
+
+  // Download Image(s) with estimated time
+  downloadImgBtn.addEventListener("click", async () => {
+    if (images.length === 0) return;
+    const estimatedTime = images.length * 1500; // ~1.5s per image
+    showLoader("Preparing images...", estimatedTime);
+
+    setTimeout(async () => {
+      if (images.length === 1) {
+        const dataURL = images[0].canvas.toDataURL("image/jpeg", 0.9);
+        const link = document.createElement("a");
+        link.href = dataURL;
+        link.download = "cleaned-" + images[0].fileName.replace(/\.[^/.]+$/, "") + ".jpg";
+        link.click();
+      } else {
+        const zip = new JSZip();
+        for (let imgObj of images) {
+          const dataURL = imgObj.canvas.toDataURL("image/jpeg", 0.9);
+          const base64Data = dataURL.split(",")[1];
+          zip.file("cleaned-" + imgObj.fileName.replace(/\.[^/.]+$/, "") + ".jpg", base64Data, { base64: true });
+        }
+        const content = await zip.generateAsync({ type: "blob" });
+        saveAs(content, "cleaned-notes.zip");
+      }
+      hideLoader();
+    }, estimatedTime);
+  });
+
+  // Download PDF with estimated time
+  downloadPdfBtn.addEventListener("click", async () => {
+    if (images.length === 0) return;
+    const estimatedTime = images.length * 2000; // ~2s per image for PDF
+    showLoader("Generating PDF...", estimatedTime);
+
+    setTimeout(async () => {
+      const { PDFDocument } = PDFLib;
+      const pdfDoc = await PDFDocument.create();
+
+      for (let imgObj of images) {
+        const dataURL = imgObj.canvas.toDataURL("image/jpeg", 0.9);
+        const imgBytes = await fetch(dataURL).then(res => res.arrayBuffer());
+        const pdfImg = await pdfDoc.embedJpg(imgBytes);
+        const page = pdfDoc.addPage([pdfImg.width, pdfImg.height]);
+        page.drawImage(pdfImg, { x: 0, y: 0, width: pdfImg.width, height: pdfImg.height });
+      }
+
+      const pdfBytes = await pdfDoc.save();
+      const blob = new Blob([pdfBytes], { type: "application/pdf" });
+      saveAs(blob, "cleaned-notes.pdf");
+      hideLoader();
+    }, estimatedTime);
+  });
+</script>
+
+</body>
+</html>

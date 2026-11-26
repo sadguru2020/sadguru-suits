@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shop Out-of-Stock Tracker</title>
+  <style>
+/* Reset */
+body, h1, h2, p, ul, li, input, button {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+}
+
+/* Body Styling */
+body {
+  background: linear-gradient(135deg, #f0f4f8, #d9e2ec);
+  color: #222;
+  padding: 20px;
+  text-align: center;
+}
+
+/* Heading */
+h1 {
+  margin-bottom: 15px;
+  font-size: 28px;
+  color: #003366;
+  text-shadow: 1px 1px 3px rgba(0,0,0,0.1);
+}
+
+/* Main Container */
+#listContainer {
+  display: inline-block;
+  width: 90%;
+  max-width: 600px;
+  background: #fff;
+  border-radius: 16px;
+  padding: 20px;
+  margin-top: 20px;
+  text-align: left;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+#listContainer:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 28px rgba(0,0,0,0.25);
+}
+
+/* Section Headings */
+#listContainer h2 {
+  font-size: 20px;
+  margin-bottom: 10px;
+  color: #00509e;
+  border-bottom: 2px solid #e0e0e0;
+  padding-bottom: 5px;
+}
+
+/* Date Label */
+#dateLabel {
+  display: block;
+  font-size: 14px;
+  font-weight: bold;
+  text-align: right;
+  margin-bottom: 15px;
+  color: #555;
+}
+
+/* Input Row */
+.input-row {
+  margin-bottom: 15px;
+}
+.input-row input {
+  display: inline-block;
+  width: 30%;
+  padding: 10px;
+  margin: 0 5px;
+  border: 1px solid #bbb;
+  border-radius: 8px;
+  font-size: 14px;
+  background: #fafafa;
+  transition: border 0.3s ease, background 0.3s ease;
+}
+.input-row input:focus {
+  border-color: #0078d7;
+  background: #fff;
+  outline: none;
+  box-shadow: 0 0 5px rgba(0,120,215,0.3);
+}
+
+/* Button Row */
+.button-row {
+  margin-bottom: 15px;
+}
+.button-row button {
+  display: inline-block;
+  padding: 10px 18px;
+  margin: 5px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: bold;
+  background: linear-gradient(#0078d7, #005a9e);
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+  transition: background 0.3s ease, transform 0.2s ease;
+}
+.button-row button:hover {
+  background: linear-gradient(#005a9e, #004880);
+  transform: translateY(-2px);
+}
+.button-row button:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+}
+
+/* List Items */
+#itemList {
+  list-style: none;
+  margin-top: 10px;
+  padding: 0;
+}
+#itemList li {
+  background: #f9f9f9;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  padding: 2px 5px;
+  margin-bottom: 2px;
+  font-size: 15px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  transition: background 0.3s ease;
+}
+
+#itemList li:hover {
+  background: #eef5ff;
+}
+
+/* Text and Buttons Alignment */
+/* item-text grows to occupy available space; keeps buttons on the right */
+.item-text {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto; /* allow text to wrap if needed */
+  min-width: 0;   /* important for flex children to ellipsis/wrap properly */
+}
+.note {
+  color: #666;
+  font-size: 13px;
+  font-style: italic;
+  margin-left: 4px;
+  display: inline-block;
+}
+.done {
+  text-decoration: line-through;
+  color: #999;
+}
+/* Button group sticks to right and keeps buttons inline and centered */
+.button-group {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+/* Small Buttons: fixed height and centered content for consistent alignment */
+.small-btn {
+  padding: 6px 10px;
+  height: 34px;
+  min-width: 68px;
+  font-size: 13px;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.2s, transform 0.08s;
+}
+.done-btn {
+  background: #4caf50;
+  color: #fff;
+}
+.del-btn {
+  background: #e63946;
+  color: #fff;
+}
+.small-btn:hover {
+  opacity: 0.9;
+  transform: translateY(-1px);
+}
+
+/* Hide for download */
+.hide-for-download {
+  display: none !important;
+}
+
+/* Serial number */
+.slno {
+  font-weight: bold;
+  color: #00509e;
+  margin-right: 6px;
+  flex: 0 0 auto;
+}
+  </style>
+</head>
+<body>
+  <h1>Item List</h1>
+
+  <div class="input-row">
+    <input list="itemSuggestions" type="text" id="itemInput" placeholder="Item name">
+    <datalist id="itemSuggestions"></datalist>
+  </div>
+
+  <div class="input-row">
+    <input type="text" id="noteInput" placeholder="Optional note">
+  </div>
+
+  <div class="button-row">
+    <button id="addBtn">Add Item</button>
+    <button id="downloadBtn">Download</button>
+    <button id="clearBtn">Clear All</button>
+  </div>
+
+  <div id="listContainer">
+    <h2>Items to Purchase</h2>
+    <div id="dateLabel"></div>
+    <ul id="itemList"></ul>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script>
+    const itemInput = document.getElementById("itemInput");
+    const noteInput = document.getElementById("noteInput");
+    const itemList = document.getElementById("itemList");
+    const suggestions = document.getElementById("itemSuggestions");
+    const dateLabel = document.getElementById("dateLabel");
+
+    window.onload = () => {
+      const savedList = localStorage.getItem("shopList");
+      if (savedList) itemList.innerHTML = savedList;
+
+      const savedSuggestions = localStorage.getItem("itemSuggestions");
+      if (savedSuggestions) {
+        JSON.parse(savedSuggestions).forEach(it => addSuggestion(it));
+      }
+
+      // Ensure every loaded item matches the new structure
+      itemList.querySelectorAll("li").forEach(li => {
+        // if old structure found, convert it
+        if (!li.querySelector(".item-text")) {
+          const textSpan = li.querySelector("span");
+          const buttonsSpan = li.querySelectorAll("button");
+          // create item-text wrapper
+          const itemTextDiv = document.createElement("div");
+          itemTextDiv.className = "item-text";
+          // ensure there's a slno
+          let sl = textSpan.querySelector(".slno");
+          if (!sl) {
+            sl = document.createElement("span");
+            sl.className = "slno";
+            textSpan.prepend(sl);
+          }
+          // move innerHTML of first span into itemTextDiv
+          itemTextDiv.innerHTML = textSpan.innerHTML;
+          // create button-group and move buttons into it
+          const btnGroup = document.createElement("div");
+          btnGroup.className = "button-group";
+          buttonsSpan.forEach(btn => btnGroup.appendChild(btn));
+          // replace li content
+          li.innerHTML = "";
+          li.appendChild(itemTextDiv);
+          li.appendChild(btnGroup);
+        } else {
+          // ensure slno exists inside item-text
+          const itext = li.querySelector(".item-text");
+          if (itext && !itext.querySelector(".slno")) {
+            const slSpan = document.createElement("span");
+            slSpan.className = "slno";
+            itext.prepend(slSpan);
+          }
+        }
+      });
+
+      updateSerials();
+    };
+
+    function saveList() {
+      localStorage.setItem("shopList", itemList.innerHTML);
+    }
+
+    function saveSuggestions(items) {
+      localStorage.setItem("itemSuggestions", JSON.stringify(items));
+    }
+
+    function addSuggestion(item) {
+      if (![...suggestions.options].some(opt => opt.value === item)) {
+        const option = document.createElement("option");
+        option.value = item;
+        suggestions.appendChild(option);
+      }
+    }
+
+    function updateSerials() {
+      const items = itemList.querySelectorAll("li");
+      items.forEach((li, i) => {
+        const sl = li.querySelector(".slno");
+        if (sl) sl.textContent = (i + 1) + ".";
+      });
+      saveList();
+    }
+
+    document.getElementById("addBtn").addEventListener("click", () => {
+      const item = itemInput.value.trim();
+      const note = noteInput.value.trim();
+      if (item) {
+        const li = document.createElement("li");
+        li.innerHTML = `
+          <div class="item-text">
+            <span class="slno"></span>${item} ${note ? "<span class='note'>(" + note + ")</span>" : ""}
+          </div>
+          <div class="button-group">
+            <button class="small-btn done-btn" onclick="toggleDone(this)">Done</button>
+            <button class="small-btn del-btn" onclick="removeItem(this)">Delete</button>
+          </div>`;
+        itemList.appendChild(li);
+
+        addSuggestion(item);
+
+        const allItems = [...suggestions.options].map(opt => opt.value);
+        saveSuggestions(allItems);
+
+        itemInput.value = "";
+        noteInput.value = "";
+        updateSerials();
+      }
+    });
+
+    function toggleDone(btn) {
+      const itext = btn.closest("li").querySelector(".item-text");
+      itext.classList.toggle("done");
+      saveList();
+    }
+
+    function removeItem(btn) {
+      btn.closest("li").remove();
+      updateSerials();
+    }
+
+    document.getElementById("clearBtn").addEventListener("click", () => {
+      itemList.innerHTML = "";
+      saveList();
+    });
+
+    document.getElementById("downloadBtn").addEventListener("click", () => {
+      const today = new Date();
+      const formattedDate = today.toLocaleDateString("en-GB");
+      dateLabel.textContent = "Date: " + formattedDate;
+
+      const listContainer = document.getElementById("listContainer");
+      const actionButtons = listContainer.querySelectorAll(".small-btn");
+      actionButtons.forEach(btn => btn.classList.add("hide-for-download"));
+
+      html2canvas(listContainer, {
+        useCORS: true,
+        backgroundColor: "#ffffff",
+        scale: 4 // higher resolution for sharp image
+      }).then(canvas => {
+        const link = document.createElement("a");
+        link.download = "purchase-list.png";
+        link.href = canvas.toDataURL("image/png");
+        link.click();
+        actionButtons.forEach(btn => btn.classList.remove("hide-for-download"));
+      });
+    });
+  </script>
+</body>
+</html>
